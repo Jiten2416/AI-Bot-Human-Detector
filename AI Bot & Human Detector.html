@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Bot &amp; Human Detector</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Neo-Brutalist Grid Paper & Editorial System */
+    :root {
+      --bg-grid: #f6f2e4;
+      --grid-line: rgba(17, 17, 17, 0.08);
+      --ink: #111111;
+      --surface: #ffffff;
+      --surface-warm: #fbf8ef;
+      --yellow: #f7c600;
+      --red: #c82323;
+      --orange: #d96b14;
+      --green: #157347;
+      --shadow-sm: 3px 3px 0px #111111;
+      --shadow-md: 5px 5px 0px #111111;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'IBM Plex Mono', monospace;
+      color: var(--ink);
+      background-color: var(--bg-grid);
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 28px 28px;
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    .brutal-border {
+      border: 2px solid var(--ink);
+    }
+
+    .brutal-border-thick {
+      border: 2.5px solid var(--ink);
+    }
+
+    .brutal-shadow {
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brutal-shadow-md {
+      box-shadow: var(--shadow-md);
+    }
+
+    .brutal-btn {
+      border: 2px solid var(--ink);
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+      cursor: pointer;
+    }
+
+    .brutal-btn:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0px #111111;
+    }
+
+    .brutal-btn:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px #111111;
+    }
+
+    .brutal-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.75;
+    }
+
+    /* Striped probability bar */
+    .striped-bar {
+      background-image: repeating-linear-gradient(
+        -55deg,
+        #c82323,
+        #c82323 8px,
+        #111111 8px,
+        #111111 16px
+      );
+      transition: width 0.3s ease;
+    }
+
+    .striped-bar-human {
+      background-image: repeating-linear-gradient(
+        -55deg,
+        #157347,
+        #157347 8px,
+        #111111 8px,
+        #111111 16px
+      );
+      transition: width 0.3s ease;
+    }
+
+    .striped-bar-uncertain {
+      background-image: repeating-linear-gradient(
+        -55deg,
+        #c82323,
+        #c82323 8px,
+        #111111 8px,
+        #111111 16px
+      );
+      transition: width 0.3s ease;
+    }
+
+    /* Mouse zone dashed grid */
+    .mouse-zone-box {
+      background-color: rgba(246, 242, 228, 0.72);
+      background-image:
+        linear-gradient(to right, rgba(17, 17, 17, 0.09) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17, 17, 17, 0.09) 1px, transparent 1px);
+      background-size: 24px 24px;
+      border: 2px dashed var(--ink);
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* Custom scrollbar for horizontal tabs on narrow mobile screens */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .target-pop {
+      animation: popIn 0.18s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top App Bar -->
+  <header class="w-full bg-white border-b-2 border-[#111111] sticky top-0 z-30">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="font-display font-bold text-lg sm:text-xl tracking-tight text-[#111111] truncate">
+          AI Bot &amp; Human Detector
+        </span>
+      </div>
+      <button
+        id="newCheckBtn"
+        type="button"
+        class="brutal-btn bg-[#f7c600] text-[#111111] font-bold text-xs sm:text-sm px-3.5 py-2 uppercase tracking-wider shrink-0"
+      >
+        NEW CHECK
+      </button>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav aria-label="Primary Tabs" class="w-full bg-white border-t border-[#111111]/20">
+      <div class="max-w-3xl mx-auto px-2 sm:px-4 flex items-center gap-1.5 sm:gap-2 py-2 overflow-x-auto no-scrollbar">
+        <button
+          type="button"
+          data-tab="behavior"
+          class="tab-btn px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors border-2"
+        >
+          Behavior Check
+        </button>
+        <button
+          type="button"
+          data-tab="text"
+          class="tab-btn px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors border-2"
+        >
+          Text Check
+        </button>
+        <button
+          type="button"
+          data-tab="batch"
+          class="tab-btn px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors border-2"
+        >
+          Batch Check
+        </button>
+        <button
+          type="button"
+          data-tab="history"
+          class="tab-btn px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors border-2"
+        >
+          History
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Toast / Status Banner -->
+  <div id="toastBanner" class="hidden max-w-3xl w-full mx-auto px-4 pt-3 z-20">
+    <div id="toastInner" class="brutal-border brutal-shadow bg-[#111111] text-white px-4 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-3">
+      <span id="toastMessage"></span>
+      <button id="toastClose" type="button" class="text-[#f7c600] font-bold px-1.5" aria-label="Close notification">✕</button>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
+    <!-- ==================== TAB 1: BEHAVIOR CHECK ==================== -->
+    <section id="panel-behavior" class="tab-panel space-y-6">
+      <div class="space-y-4">
+        <div class="inline-block bg-[#111111] text-white text-[11px] sm:text-xs font-bold tracking-widest px-3 py-1.5 uppercase">
+          CASE FILE #02 &middot; HUMAN HAND OR BOT SCRIPT?
+        </div>
+
+        <h1 class="font-display font-bold text-4xl sm:text-5xl leading-[1.03] tracking-tight text-[#111111]">
+          AI BOT VS.<br />
+          HUMAN<br />
+          <span class="inline-block bg-[#f7c600] px-2 py-0.5 mt-0.5">BEHAVIOR</span><br />
+          <span class="text-[#c82323]">DETECTOR</span>
+        </h1>
+
+        <p class="text-sm sm:text-base leading-relaxed text-[#222222] max-w-2xl">
+          Move your mouse, type, and click the targets. The detector checks path straightness, speed changes, typing rhythm, click accuracy, and reaction time to decide if you act like a human or a bot.
+        </p>
+      </div>
+
+      <!-- 01 · MOUSE ZONE -->
+      <div class="bg-white brutal-border-thick brutal-shadow-md p-4 sm:p-5 space-y-3.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="font-bold text-xs sm:text-sm tracking-wider uppercase text-[#111111]">
+            01 &middot; MOUSE ZONE
+          </h2>
+          <span id="targetCounter" class="text-xs sm:text-sm text-[#444444]">0/4 targets clicked</span>
+        </div>
+
+        <div
+          id="mouseZone"
+          class="mouse-zone-box w-full h-52 sm:h-60 flex items-center justify-center select-none"
+          role="region"
+          aria-label="Interactive mouse and click target zone"
+        >
+          <span id="mouseZoneHint" class="text-xs text-[#111111]/50 pointer-events-none text-center px-4">
+            Move pointer &amp; click targets inside this box
+          </span>
+        </div>
+      </div>
+
+      <!-- 02 · TYPING TEST -->
+      <div class="bg-white brutal-border-thick brutal-shadow-md p-4 sm:p-5 space-y-3.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="font-bold text-xs sm:text-sm tracking-wider uppercase text-[#111111]">
+            02 &middot; TYPING TEST
+          </h2>
+          <span id="keysCounter" class="text-xs sm:text-sm text-[#444444]">0 keys pressed</span>
+        </div>
+
+        <input
+          id="typingInput"
+          type="text"
+          placeholder="Type a sentence here..."
+          autocomplete="off"
+          class="w-full bg-[#fbf8ef] border-2 border-[#111111] px-3.5 py-2.5 text-sm sm:text-base text-[#111111] placeholder-[#777777] focus:outline-none focus:bg-white"
+        />
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            id="simulateBotBtn"
+            type="button"
+            class="brutal-btn bg-[#c82323] text-white font-bold text-xs sm:text-sm px-5 py-3 uppercase tracking-wider"
+          >
+            SIMULATE BOT
+          </button>
+          <button
+            id="resetBehaviorBtn"
+            type="button"
+            class="brutal-btn bg-white text-[#111111] font-bold text-xs sm:text-sm px-5 py-3 uppercase tracking-wider"
+          >
+            RESET
+          </button>
+        </div>
+        <div>
+          <button
+            id="saveBehaviorCheckBtn"
+            type="button"
+            class="brutal-btn bg-[#f7c600] text-[#111111] font-bold text-xs sm:text-sm px-5 py-3 uppercase tracking-wider"
+          >
+            SAVE &amp; AI CHECK
+          </button>
+        </div>
+      </div>
+
+      <!-- VERDICT CARD (Behavior) -->
+      <div class="bg-white brutal-border-thick brutal-shadow-md p-5 sm:p-6 space-y-4">
+        <div class="text-xs font-bold tracking-wider uppercase text-[#111111]">
+          VERDICT
+        </div>
+
+        <div>
+          <span
+            id="behaviorVerdictBadge"
+            class="inline-block border-[3px] border-[#d96b14] text-[#d96b14] font-display font-bold text-2xl sm:text-3xl px-4 py-1.5 uppercase tracking-wide -rotate-2"
+          >
+            UNCERTAIN
+          </span>
+        </div>
+
+        <div class="w-full h-5 border-2 border-[#111111] bg-[#ede8d8] overflow-hidden">
+          <div id="behaviorProbBar" class="h-full striped-bar" style="width: 50%;"></div>
+        </div>
+
+        <div id="behaviorProbLabel" class="font-bold text-base sm:text-lg text-[#111111]">
+          Bot probability: 50%
+        </div>
+
+        <div id="behaviorNotes" class="text-xs sm:text-sm text-[#333333] space-y-1">
+          <div>&gt; Not enough activity yet</div>
+        </div>
+      </div>
+
+      <!-- EVIDENCE CARD -->
+      <div class="bg-white brutal-border-thick brutal-shadow-md p-5 sm:p-6 space-y-4">
+        <div class="text-xs font-bold tracking-wider uppercase text-[#111111]">
+          EVIDENCE
+        </div>
+
+        <div class="divide-y divide-[#111111]/15 text-xs sm:text-sm">
+          <div class="py-3 flex items-center justify-between gap-4">
+            <span class="text-[#333333]">Mouse samples</span>
+            <span id="evMouseSamples" class="font-bold tabular-nums">0</span>
+          </div>
+          <div class="py-3 flex items-center justify-between gap-4">
+            <span class="text-[#333333]">Path straightness</span>
+            <span id="evStraightness" class="font-bold tabular-nums">0.00</span>
+          </div>
+          <div class="py-3 flex items-center justify-between gap-4">
+            <span class="text-[#333333]">Speed variation</span>
+            <span id="evSpeedVar" class="font-bold tabular-nums">0.00</span>
+          </div>
+          <div class="py-3 flex items-center justify-between gap-4">
+            <span class="text-[#333333]">Keystrokes</span>
+            <span id="evKeystrokes" class="font-bold tabular-nums">0</span>
+          </div>
+          <div class="py-3 flex items-center justify-between gap-4">
+            <span class="text-[#333333]">Key rhythm variation</span>
+            <span id="evRhythmVar" class="font-bold tabular-nums">0.00</span>
+          </div>
+          <div class="py-3 flex items-center justify-between gap-4">
+            <span class="text-[#333333]">Avg key gap (ms)</span>
+            <span id="evAvgGap" class="font-bold tabular-nums">0</span>
+          </div>
+          <div class="py-3 flex items-center justify-between gap-4">
+            <span class="text-[#333333]">Clicks</span>
+            <span id="evClicks" class="font-bold tabular-nums">0</span>
+          </div>
+          <div class="py-3 flex items-center justify-between gap-4">
+            <span class="text-[#333333]">Center-hit ratio</span>
+            <span id="evCenterHit" class="font-bold tabular-nums">0.00</span>
+          </div>
+          <div class="py-3 flex items-center justify-between gap-4">
+            <span class="text-[#333333]">First action (ms)</span>
+            <span id="evFirstAction" class="font-bold tabular-nums">-</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: TEXT CHECK ==================== -->
+    <section id="panel-text" class="tab-panel hidden space-y-6">
+      <div class="space-y-4">
+        <div class="inline-block bg-[#111111] text-white text-[11px] sm:text-xs font-bold tracking-widest px-3 py-1.5 uppercase">
+          CASE FILE #01 &middot; HUMAN WRITER OR AI BOT?
+        </div>
+
+        <h1 class="font-display font-bold text-4xl sm:text-5xl leading-[1.03] tracking-tight text-[#111111]">
+          AI BOT VS.<br />
+          <span class="inline-block bg-[#f7c600] px-2 py-0.5 mt-0.5">HUMAN TEXT</span><br />
+          <span class="text-[#c82323]">DETECTOR</span>
+        </h1>
+
+        <p class="text-sm sm:text-base leading-relaxed text-[#222222] max-w-2xl">
+          Paste any text or upload a PDF to see if a real person or an AI bot wrote it. Click any highlighted sentence to see why.
+        </p>
+
+        <!-- Try sample buttons -->
+        <div class="space-y-2 pt-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs sm:text-sm text-[#333333] mr-1">Try sample:</span>
+            <button
+              type="button"
+              data-sample="ai_essay"
+              class="sample-btn brutal-btn bg-white text-[#111111] font-semibold text-xs sm:text-sm px-3.5 py-2"
+            >
+              AI Essay
+            </button>
+            <button
+              type="button"
+              data-sample="human_log"
+              class="sample-btn brutal-btn bg-white text-[#111111] font-semibold text-xs sm:text-sm px-3.5 py-2"
+            >
+              Human Field Log
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-sample="mixed_draft"
+              class="sample-btn brutal-btn bg-white text-[#111111] font-semibold text-xs sm:text-sm px-3.5 py-2"
+            >
+              Mixed Draft
+            </button>
+            <button
+              type="button"
+              data-sample="support_bot"
+              class="sample-btn brutal-btn bg-white text-[#111111] font-semibold text-xs sm:text-sm px-3.5 py-2"
+            >
+              Support Bot
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Text Input & Upload Card -->
+      <div class="bg-white brutal-border-thick brutal-shadow-md p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <input
+            id="textTitleInput"
+            type="text"
+            placeholder="Name for this text"
+            class="flex-1 bg-white border-2 border-[#111111] px-3.5 py-2.5 text-sm text-[#111111] placeholder-[#777777] focus:outline-none focus:bg-[#fbf8ef]"
+          />
+          <label class="brutal-btn bg-[#f7c600] text-[#111111] font-bold text-xs sm:text-sm px-4 py-2.5 flex items-center justify-center gap-2 cursor-pointer shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2" />
+            </svg>
+            <span>Upload PDF / Text</span>
+            <input id="textFileInput" type="file" accept=".txt,.md,.csv,.json,.pdf,text/plain,application/pdf" class="hidden" />
+          </label>
+        </div>
+
+        <textarea
+          id="textCheckArea"
+          rows="8"
+          placeholder="Paste any article, essay, email, or upload a PDF file above..."
+          class="w-full bg-white border-2 border-[#111111] p-3.5 text-sm text-[#111111] placeholder-[#777777] focus:outline-none focus:bg-[#fbf8ef]"
+        ></textarea>
+
+        <div class="pt-1 space-y-2.5">
+          <div id="textCharHelper" class="text-xs sm:text-sm text-[#333333]">
+            Write 30+ characters or upload a PDF
+          </div>
+          <button
+            id="checkTextBtn"
+            type="button"
+            disabled
+            class="brutal-btn bg-[#eb9595] text-white font-bold text-xs sm:text-sm px-5 py-3 uppercase tracking-wider flex items-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2" />
+              <circle cx="12" cy="12" r="2.5" />
+            </svg>
+            <span>CHECK TEXT</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- VERDICT CARD (Text Check) -->
+      <div id="textVerdictCard" class="bg-white brutal-border-thick brutal-shadow-md p-5 sm:p-6 space-y-5">
+        <div class="text-xs font-bold tracking-wider uppercase text-[#111111]">
+          VERDICT
+        </div>
+
+        <!-- Default WAITING state -->
+        <div id="textWaitingState" class="space-y-5">
+          <div>
+            <span class="inline-block border-[3px] border-[#d96b14] text-[#d96b14] font-display font-bold text-2xl sm:text-3xl px-4 py-1.5 uppercase tracking-wide -rotate-2">
+              WAITING
+            </span>
+          </div>
+
+          <div class="text-xs sm:text-sm text-[#333333] pb-2 border-b border-dashed border-[#111111]/30">
+            &gt; Paste text, upload a PDF file, or pick a sample above.
+          </div>
+
+          <div class="space-y-4 pt-1">
+            <div>
+              <h3 class="font-bold text-sm text-[#111111]">PDF text reader</h3>
+              <p class="text-xs sm:text-sm text-[#333333] mt-0.5 leading-relaxed">
+                Upload any normal or scanned PDF to pull out its words and check them. Download PDF reports from History.
+              </p>
+            </div>
+            <div>
+              <h3 class="font-bold text-sm text-[#111111]">Sentence rhythm</h3>
+              <p class="text-xs sm:text-sm text-[#333333] mt-0.5 leading-relaxed">
+                People mix short and long sentences; AI often keeps every sentence the same size.
+              </p>
+            </div>
+            <div>
+              <h3 class="font-bold text-sm text-[#111111]">Line-by-line check</h3>
+              <p class="text-xs sm:text-sm text-[#333333] mt-0.5 leading-relaxed">
+                Shows which exact sentences sound human and which ones sound like AI.
+              </p>
+            </div>
+          </div>
+
+          <button
+            id="trySampleCheckNowBtn"
+            type="button"
+            class="brutal-btn w-full bg-[#f7c600] text-[#111111] font-bold text-xs sm:text-sm py-3.5 px-4 uppercase tracking-wider"
+          >
+            TRY SAMPLE CHECK NOW
+          </button>
+        </div>
+
+        <!-- Active Result state -->
+        <div id="textResultState" class="hidden space-y-5">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <span
+              id="textVerdictBadge"
+              class="inline-block border-[3px] border-[#d96b14] text-[#d96b14] font-display font-bold text-2xl sm:text-3xl px-4 py-1.5 uppercase tracking-wide -rotate-2"
+            >
+              UNCERTAIN
+            </span>
+            <span id="textScorePill" class="font-bold text-base sm:text-lg text-[#111111]">
+              Bot probability: 50%
+            </span>
+          </div>
+
+          <div class="w-full h-5 border-2 border-[#111111] bg-[#ede8d8] overflow-hidden">
+            <div id="textProbBar" class="h-full striped-bar" style="width: 50%;"></div>
+          </div>
+
+          <div id="textDiagnostics" class="text-xs sm:text-sm text-[#333333] space-y-1"></div>
+
+          <!-- Sentence Rhythm Stats -->
+          <div class="grid grid-cols-3 gap-2.5 pt-1">
+            <div class="bg-[#fbf8ef] border-2 border-[#111111] p-2.5">
+              <div class="text-[11px] text-[#555555]">Sentences</div>
+              <div id="statSentenceCount" class="font-bold text-base">0</div>
+            </div>
+            <div class="bg-[#fbf8ef] border-2 border-[#111111] p-2.5">
+              <div class="text-[11px] text-[#555555]">Avg words/sent</div>
+              <div id="statAvgLen" class="font-bold text-base">0.0</div>
+            </div>
+            <div class="bg-[#fbf8ef] border-2 border-[#111111] p-2.5">
+              <div class="text-[11px] text-[#555555]">Rhythm burst</div>
+              <div id="statBurstiness" class="font-bold text-base">0.00</div>
+            </div>
+          </div>
+
+          <!-- Line-by-line interactive sentences -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-bold uppercase tracking-wider">Line-by-line sentences (click to inspect)</span>
+              <div class="flex items-center gap-3 text-[11px]">
+                <span class="inline-flex items-center gap-1"><span class="w-3 h-3 bg-[#f7c600] border border-[#111111] inline-block"></span> AI clue</span>
+                <span class="inline-flex items-center gap-1"><span class="w-3 h-3 bg-[#d1fae5] border border-[#111111] inline-block"></span> Human clue</span>
+              </div>
+            </div>
+            <div id="sentenceListBox" class="p-3.5 bg-[#fbf8ef] border-2 border-[#111111] leading-relaxed text-xs sm:text-sm space-y-1.5"></div>
+            <div id="sentenceExplanationBox" class="hidden p-3 bg-[#111111] text-white text-xs leading-relaxed border-2 border-[#111111]"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: BATCH CHECK ==================== -->
+    <section id="panel-batch" class="tab-panel hidden space-y-6">
+      <div class="space-y-4">
+        <div class="inline-block bg-[#111111] text-white text-[11px] sm:text-xs font-bold tracking-widest px-3 py-1.5 uppercase">
+          CASE FILE #03 &middot; CHECK MULTIPLE TEXTS OR PDFS
+        </div>
+
+        <h1 class="font-display font-bold text-4xl sm:text-5xl leading-[1.03] tracking-tight text-[#111111]">
+          BATCH <span class="inline-block bg-[#f7c600] px-2 py-0.5">TEXT &amp; PDF</span><br />
+          <span class="text-[#c82323]">CHECKER</span>
+        </h1>
+
+        <p class="text-sm sm:text-base leading-relaxed text-[#222222] max-w-2xl">
+          Check up to 8 texts or PDFs at once. Put
+          <code class="px-1.5 py-0.5 bg-white border border-[#111111] font-bold text-xs">---</code>
+          between texts or upload PDF/text files.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <button
+            id="loadSamplesBtn"
+            type="button"
+            class="brutal-btn bg-white text-[#111111] font-bold text-xs sm:text-sm px-4 py-2.5 uppercase tracking-wider"
+          >
+            LOAD 4 SAMPLES
+          </button>
+          <label class="brutal-btn bg-[#f7c600] text-[#111111] font-bold text-xs sm:text-sm px-4 py-2.5 uppercase tracking-wider flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2" />
+            </svg>
+            <span>UPLOAD PDFS / FILES</span>
+            <input id="batchFileInput" type="file" multiple accept=".txt,.md,.csv,.json,.pdf,text/plain,application/pdf" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Batch Input Card -->
+      <div class="bg-white brutal-border-thick brutal-shadow-md p-4 sm:p-5 space-y-4">
+        <textarea
+          id="batchTextarea"
+          rows="11"
+          placeholder="# First text
+Paste first message here...
+
+---
+
+# Second text
+Paste second message here..."
+          class="w-full bg-white border-2 border-[#111111] p-3.5 text-sm text-[#111111] placeholder-[#777777] focus:outline-none focus:bg-[#fbf8ef]"
+        ></textarea>
+
+        <div class="pt-2 border-t border-[#111111]/15 flex items-center justify-between gap-3 flex-wrap">
+          <span id="batchReadyCounter" class="text-xs sm:text-sm text-[#333333]">0 texts ready (max 8)</span>
+          <button
+            id="checkAllBatchBtn"
+            type="button"
+            disabled
+            class="brutal-btn bg-[#eb9595] text-white font-bold text-xs sm:text-sm px-5 py-3 uppercase tracking-wider flex items-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l9 4.5-9 4.5-9-4.5L12 3zm0 9l9 4.5-9 4.5-9-4.5L12 12z" />
+            </svg>
+            <span>CHECK ALL</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Batch Results Container -->
+      <div id="batchResultsWrapper" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-bold text-sm uppercase tracking-wider">BATCH RESULTS</h2>
+          <span id="batchSummaryPill" class="text-xs font-bold bg-[#f7c600] border-2 border-[#111111] px-2.5 py-1"></span>
+        </div>
+        <div id="batchResultsList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: HISTORY ==================== -->
+    <section id="panel-history" class="tab-panel hidden space-y-6">
+      <div class="space-y-3">
+        <div class="inline-block bg-[#111111] text-white text-[11px] sm:text-xs font-bold tracking-widest px-3 py-1.5 uppercase">
+          CASE FILE #04 &middot; PAST CHECKS
+        </div>
+
+        <h1 class="font-display font-bold text-4xl sm:text-5xl leading-[1.03] tracking-tight text-[#111111]">
+          CHECK <span class="inline-block bg-[#f7c600] px-2 py-0.5">HISTORY</span>
+        </h1>
+
+        <p class="text-sm sm:text-base text-[#222222]">
+          Your past text and behavior checks saved in this browser.
+        </p>
+      </div>
+
+      <!-- Empty History State -->
+      <div id="historyEmptyCard" class="bg-white brutal-border-thick brutal-shadow-md px-6 py-14 sm:py-16 text-center space-y-4">
+        <h2 class="font-bold text-lg sm:text-xl tracking-wide uppercase text-[#111111]">
+          NO CHECKS SAVED YET
+        </h2>
+        <p class="text-xs sm:text-sm text-[#333333] max-w-md mx-auto leading-relaxed">
+          Try the Behavior Check or Text Check first and your results will show up here.
+        </p>
+        <div class="pt-2">
+          <button
+            id="startCheckFromHistoryBtn"
+            type="button"
+            class="brutal-btn bg-[#f7c600] text-[#111111] font-bold text-xs sm:text-sm px-6 py-3 uppercase tracking-wider"
+          >
+            START A CHECK
+          </button>
+        </div>
+      </div>
+
+      <!-- Populated History Container -->
+      <div id="historyListWrapper" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span id="historyCountLabel" class="text-xs sm:text-sm font-bold uppercase tracking-wider">0 SAVED CHECKS</span>
+          <div class="flex items-center gap-2">
+            <button
+              id="exportHistoryBtn"
+              type="button"
+              class="brutal-btn bg-white text-[#111111] font-bold text-xs px-3 py-2 uppercase"
+            >
+              EXPORT JSON
+            </button>
+            <button
+              id="clearHistoryBtn"
+              type="button"
+              class="brutal-btn bg-[#c82323] text-white font-bold text-xs px-3 py-2 uppercase"
+            >
+              CLEAR ALL
+            </button>
+          </div>
+        </div>
+        <div id="historyItemsList" class="space-y-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer Tagline -->
+  <footer class="w-full max-w-3xl mx-auto px-4 pt-4 pb-10 text-xs sm:text-sm text-[#333333] space-y-1">
+    <div class="font-bold text-[#111111]">AI Bot &amp; Human Detector</div>
+    <div>Checks writing, PDF files, and mouse/typing behavior for human vs. bot clues.</div>
+  </footer>
+
+  <script>
+    /**
+     * AI Bot & Human Detector Application
+     * Complete client-side behavioral telemetry, heuristic text & rhythm analysis,
+     * PDF/text reader, batch evaluation, and localStorage history persistence.
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'ai_bot_human_detector_history_v1';
+      const TOTAL_TARGETS = 4;
+
+      // Sample texts matching the four preset buttons in Text Check & Batch Check
+      const SAMPLES = {
+        ai_essay: {
+          title: 'AI Essay — Urban Green Spaces',
+          text: 'Urban green spaces play a crucial role in enhancing public health and environmental sustainability in modern cities. Furthermore, parks and tree-lined avenues help mitigate the urban heat island effect while providing vital habitats for local biodiversity. Additionally, accessible recreational areas foster community engagement and psychological well-being among residents. Consequently, municipal planners must prioritize equitable green infrastructure to ensure resilient and thriving urban ecosystems.'
+        },
+        human_log: {
+          title: 'Human Field Log — Night Shift at Pier 9',
+          text: 'Rain came in sideways around 1:40am, soaking my notebook before I even reached the crane shed. Two forklifts were dead—again—so we hauled the crates by hand cart down the slick ramp. My left boot has a slow leak and honestly I was half-asleep by 3am, just counting pallets and waiting for relief.'
+        },
+        mixed_draft: {
+          title: 'Mixed Draft — Q3 Product Update',
+          text: 'I spent Tuesday morning cleaning up the bug queue after the billing patch went live. Furthermore, streamlining our automated deployment pipeline significantly reduces release friction and improves system reliability across environments. Had to ping Sam twice because staging kept timing out on large CSV imports, though.'
+        },
+        support_bot: {
+          title: 'Support Bot — Ticket #48291 Response',
+          text: 'Thank you for reaching out to our support team! I understand how frustrating it can be when an order update is delayed. Please rest assured that I am here to assist you today. To resolve this issue promptly, please clear your browser cache and try logging in again.'
+        }
+      };
+
+      // Application state
+      const state = {
+        activeTab: 'behavior',
+        history: loadHistory(),
+        behavior: createFreshBehaviorState(),
+        lastTextAnalysis: null
+      };
+
+      function createFreshBehaviorState() {
+        return {
+          startTime: performance.now(),
+          firstActionMs: null,
+          mouseSamples: [], // { x, y, t, speed }
+          clicks: [], // { x, y, t, hitTarget, centerDistRatio }
+          targetsClicked: 0,
+          activeTarget: null, // { x, y, r }
+          keyTimestamps: [],
+          keystrokes: 0,
+          botSimulated: false
+        };
+      }
+
+      // ==================== STORAGE & TOAST ====================
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          console.warn('Could not load history from localStorage:', err);
+          return [];
+        }
+      }
+
+      function saveHistoryToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.history));
+        } catch (err) {
+          console.warn('Could not save history to localStorage:', err);
+        }
+      }
+
+      function recordCheckToHistory(entry) {
+        const record = {
+          id: 'chk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          createdAt: new Date().toISOString(),
+          ...entry
+        };
+        state.history.unshift(record);
+        if (state.history.length > 50) {
+          state.history = state.history.slice(0, 50);
+        }
+        saveHistoryToStorage();
+        renderHistory();
+      }
+
+      let toastTimer = null;
+      function showToast(message) {
+        const banner = document.getElementById('toastBanner');
+        const msgEl = document.getElementById('toastMessage');
+        msgEl.textContent = message;
+        banner.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, 3200);
+      }
+
+      document.getElementById('toastClose').addEventListener('click', () => {
+        document.getElementById('toastBanner').classList.add('hidden');
+      });
+
+      // ==================== TAB NAVIGATION ====================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          const isActive = btn.dataset.tab === tabName;
+          btn.classList.toggle('bg-[#f7c600]', isActive);
+          btn.classList.toggle('border-[#111111]', isActive);
+          btn.classList.toggle('text-[#111111]', isActive);
+          btn.classList.toggle('font-bold', isActive);
+
+          btn.classList.toggle('bg-transparent', !isActive);
+          btn.classList.toggle('border-transparent', !isActive);
+          btn.classList.toggle('text-[#222222]', !isActive);
+          btn.classList.toggle('hover:bg-[#f6f2e4]', !isActive);
+        });
+
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== 'panel-' + tabName);
+        });
+
+        if (tabName === 'behavior') {
+          ensureActiveTarget();
+        }
+        if (tabName === 'history') {
+          renderHistory();
+        }
+      }
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('newCheckBtn').addEventListener('click', () => {
+        if (state.activeTab === 'behavior') {
+          resetBehaviorTest(false);
+          showToast('Started a fresh Behavior Check.');
+        } else if (state.activeTab === 'text') {
+          resetTextCheck();
+          showToast('Started a fresh Text Check.');
+        } else if (state.activeTab === 'batch') {
+          document.getElementById('batchTextarea').value = '';
+          updateBatchCounter();
+          document.getElementById('batchResultsWrapper').classList.add('hidden');
+          showToast('Cleared batch editor for a new check.');
+        } else {
+          switchTab('behavior');
+          resetBehaviorTest(false);
+          showToast('Started a new Behavior Check.');
+        }
+      });
+
+      document.getElementById('startCheckFromHistoryBtn').addEventListener('click', () => {
+        switchTab('behavior');
+      });
+
+      // ==================== BEHAVIOR CHECK ====================
+      const mouseZone = document.getElementById('mouseZone');
+      const typingInput = document.getElementById('typingInput');
+
+      function markFirstAction() {
+        const b = state.behavior;
+        if (b.firstActionMs === null) {
+          b.firstActionMs = Math.max(1, Math.round(performance.now() - b.startTime));
+        }
+      }
+
+      function spawnTarget() {
+        // Remove any existing target dot
+        const existing = mouseZone.querySelector('.target-dot');
+        if (existing) existing.remove();
+
+        const b = state.behavior;
+        if (b.targetsClicked >= TOTAL_TARGETS) {
+          b.activeTarget = null;
+          return;
+        }
+
+        const rect = mouseZone.getBoundingClientRect();
+        const width = rect.width || 300;
+        const height = rect.height || 200;
+        const radius = 18;
+        const pad = 28;
+
+        const x = pad + Math.random() * Math.max(20, width - pad * 2);
+        const y = pad + Math.random() * Math.max(20, height - pad * 2);
+        b.activeTarget = { x, y, r: radius };
+
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'target-dot target-pop absolute rounded-full bg-[#c82323] border-2 border-[#111111] shadow-[2px_2px_0_#111111] flex items-center justify-center cursor-pointer';
+        dot.style.width = radius * 2 + 'px';
+        dot.style.height = radius * 2 + 'px';
+        dot.style.left = (x - radius) + 'px';
+        dot.style.top = (y - radius) + 'px';
+        dot.setAttribute('aria-label', 'Click target');
+
+        const inner = document.createElement('span');
+        inner.className = 'w-2 h-2 rounded-full bg-[#f7c600] border border-[#111111] pointer-events-none';
+        dot.appendChild(inner);
+
+        dot.addEventListener('click', (e) => {
+          e.stopPropagation();
+          markFirstAction();
+          const dotRect = dot.getBoundingClientRect();
+          const cx = dotRect.left + dotRect.width / 2;
+          const cy = dotRect.top + dotRect.height / 2;
+          const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+          const centerRatio = Math.max(0, Math.min(1, 1 - dist / radius));
+
+          b.clicks.push({
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top,
+            t: performance.now(),
+            hitTarget: true,
+            centerDistRatio: Number(centerRatio.toFixed(2))
+          });
+
+          b.targetsClicked = Math.min(TOTAL_TARGETS, b.targetsClicked + 1);
+          updateBehaviorUI();
+
+          if (b.targetsClicked < TOTAL_TARGETS) {
+            spawnTarget();
+          } else {
+            dot.remove();
+            b.activeTarget = null;
+          }
+        });
+
+        mouseZone.appendChild(dot);
+      }
+
+      function ensureActiveTarget() {
+        const b = state.behavior;
+        if (b.targetsClicked < TOTAL_TARGETS && !mouseZone.querySelector('.target-dot')) {
+          spawnTarget();
+        }
+      }
+
+      function recordMouseMove(clientX, clientY) {
+        markFirstAction();
+        const b = state.behavior;
+        const rect = mouseZone.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        const t = performance.now();
+
+        let speed = 0;
+        if (b.mouseSamples.length > 0) {
+          const prev = b.mouseSamples[b.mouseSamples.length - 1];
+          const dt = Math.max(1, t - prev.t);
+          const dist = Math.hypot(x - prev.x, y - prev.y);
+          speed = dist / dt; // px per ms
+        }
+
+        b.mouseSamples.push({ x, y, t, speed });
+        updateBehaviorUI();
+      }
+
+      mouseZone.addEventListener('mousemove', (e) => {
+        recordMouseMove(e.clientX, e.clientY);
+      });
+
+      mouseZone.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 0) {
+          recordMouseMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      mouseZone.addEventListener('click', (e) => {
+        markFirstAction();
+        const b = state.behavior;
+        const rect = mouseZone.getBoundingClientRect();
+        b.clicks.push({
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+          t: performance.now(),
+          hitTarget: false,
+          centerDistRatio: 0
+        });
+        updateBehaviorUI();
+      });
+
+      typingInput.addEventListener('keydown', () => {
+        markFirstAction();
+        const b = state.behavior;
+        b.keystrokes += 1;
+        b.keyTimestamps.push(performance.now());
+        updateBehaviorUI();
+      });
+
+      function computeBehaviorMetrics() {
+        const b = state.behavior;
+        const samples = b.mouseSamples;
+
+        // Path straightness: ratio of net displacement to total path length (0 to 1)
+        let straightness = 0;
+        if (samples.length >= 2) {
+          let totalLen = 0;
+          for (let i = 1; i < samples.length; i++) {
+            totalLen += Math.hypot(samples[i].x - samples[i - 1].x, samples[i].y - samples[i - 1].y);
+          }
+          const netDisp = Math.hypot(
+            samples[samples.length - 1].x - samples[0].x,
+            samples[samples.length - 1].y - samples[0].y
+          );
+          straightness = totalLen > 1 ? Math.min(1, netDisp / totalLen) : 0;
+        }
+
+        // Speed variation: coefficient of variation (std / mean) normalized to ~0..1
+        let speedVar = 0;
+        if (samples.length >= 3) {
+          const speeds = samples.slice(1).map((s) => s.speed);
+          const mean = speeds.reduce((a, c) => a + c, 0) / speeds.length;
+          if (mean > 0.001) {
+            const variance = speeds.reduce((a, c) => a + Math.pow(c - mean, 2), 0) / speeds.length;
+            const cv = Math.sqrt(variance) / mean;
+            speedVar = Math.min(1, Number((cv * 0.65).toFixed(2)));
+          }
+        }
+
+        // Key rhythm variation & avg key gap (ms)
+        let avgGap = 0;
+        let rhythmVar = 0;
+        if (b.keyTimestamps.length >= 2) {
+          const gaps = [];
+          for (let i = 1; i < b.keyTimestamps.length; i++) {
+            gaps.push(b.keyTimestamps[i] - b.keyTimestamps[i - 1]);
+          }
+          avgGap = Math.round(gaps.reduce((a, c) => a + c, 0) / gaps.length);
+          const meanGap = gaps.reduce((a, c) => a + c, 0) / gaps.length;
+          if (meanGap > 0) {
+            const gVar = gaps.reduce((a, c) => a + Math.pow(c - meanGap, 2), 0) / gaps.length;
+            rhythmVar = Math.min(1, Number((Math.sqrt(gVar) / meanGap).toFixed(2)));
+          }
+        }
+
+        // Center-hit ratio across clicks
+        let centerHitRatio = 0;
+        if (b.clicks.length > 0) {
+          const sumRatio = b.clicks.reduce((acc, c) => acc + c.centerDistRatio, 0);
+          centerHitRatio = Number((sumRatio / b.clicks.length).toFixed(2));
+        }
+
+        // Bot probability calculation
+        const hasActivity = samples.length >= 4 || b.keystrokes >= 3 || b.clicks.length >= 1 || b.botSimulated;
+        let botProb = 50;
+        let verdict = 'UNCERTAIN';
+        const notes = [];
+
+        if (!hasActivity) {
+          botProb = 50;
+          verdict = 'UNCERTAIN';
+          notes.push('> Not enough activity yet');
+        } else {
+          let score = 50;
+
+          if (b.botSimulated) {
+            score += 36;
+            notes.push('> Automated linear trajectory & uniform keystroke intervals detected');
+          } else {
+            // High straightness + very low speed variation => bot-like
+            if (samples.length >= 6) {
+              if (straightness > 0.86) {
+                score += 14;
+                notes.push('> Mouse path is unusually straight (' + straightness.toFixed(2) + ')');
+              } else {
+                score -= 12;
+                notes.push('> Natural curved mouse path detected');
+              }
+
+              if (speedVar < 0.16) {
+                score += 12;
+                notes.push('> Constant pointer velocity with minimal acceleration jitter');
+              } else {
+                score -= 10;
+                notes.push('> Organic speed variation across pointer movement');
+              }
+            }
+
+            // Typing rhythm check
+            if (b.keystrokes >= 5) {
+              if (rhythmVar < 0.12 && avgGap < 130) {
+                score += 16;
+                notes.push('> Mechanical keystroke cadence (' + avgGap + ' ms avg gap)');
+              } else {
+                score -= 14;
+                notes.push('> Variable human typing rhythm (' + avgGap + ' ms avg gap)');
+              }
+            }
+
+            // Reaction time check
+            if (b.firstActionMs !== null) {
+              if (b.firstActionMs < 140) {
+                score += 10;
+                notes.push('> Ultra-fast initial reaction (' + b.firstActionMs + ' ms)');
+              } else if (b.firstActionMs >= 250) {
+                score -= 6;
+              }
+            }
+
+            // Dead-center click precision
+            if (b.clicks.length >= 2 && centerHitRatio > 0.92) {
+              score += 8;
+              notes.push('> Pinpoint center-pixel target hits');
+            }
+          }
+
+          botProb = Math.max(4, Math.min(97, Math.round(score)));
+          if (botProb >= 65) {
+            verdict = 'BOT LIKELY';
+          } else if (botProb <= 35) {
+            verdict = 'HUMAN LIKELY';
+          } else {
+            verdict = 'UNCERTAIN';
+            if (notes.length === 0) notes.push('> Mixed signals — move mouse, click targets, or type more');
+          }
+        }
+
+        return {
+          hasActivity,
+          botProb,
+          verdict,
+          notes,
+          mouseSamplesCount: samples.length,
+          straightness: Number(straightness.toFixed(2)),
+          speedVar: Number(speedVar.toFixed(2)),
+          keystrokes: b.keystrokes,
+          rhythmVar: Number(rhythmVar.toFixed(2)),
+          avgGap,
+          clicksCount: b.clicks.length,
+          centerHitRatio,
+          firstActionMs: b.firstActionMs
+        };
+      }
+
+      function updateBehaviorUI() {
+        const b = state.behavior;
+        const m = computeBehaviorMetrics();
+
+        document.getElementById('targetCounter').textContent = `${b.targetsClicked}/${TOTAL_TARGETS} targets clicked`;
+        document.getElementById('keysCounter').textContent = `${b.keystrokes} keys pressed`;
+
+        const hint = document.getElementById('mouseZoneHint');
+        if (b.mouseSamples.length > 0 || b.clicks.length > 0) {
+          hint.classList.add('hidden');
+        } else {
+          hint.classList.remove('hidden');
+        }
+
+        // Verdict card
+        const badge = document.getElementById('behaviorVerdictBadge');
+        const bar = document.getElementById('behaviorProbBar');
+        const probLabel = document.getElementById('behaviorProbLabel');
+        const notesEl = document.getElementById('behaviorNotes');
+
+        badge.textContent = m.verdict;
+        badge.classList.remove('border-[#d96b14]', 'text-[#d96b14]', 'border-[#c82323]', 'text-[#c82323]', 'border-[#157347]', 'text-[#157347]');
+
+        if (m.verdict === 'BOT LIKELY') {
+          badge.classList.add('border-[#c82323]', 'text-[#c82323]');
+          bar.className = 'h-full striped-bar';
+        } else if (m.verdict === 'HUMAN LIKELY') {
+          badge.classList.add('border-[#157347]', 'text-[#157347]');
+          bar.className = 'h-full striped-bar-human';
+        } else {
+          badge.classList.add('border-[#d96b14]', 'text-[#d96b14]');
+          bar.className = 'h-full striped-bar-uncertain';
+        }
+
+        bar.style.width = m.botProb + '%';
+        probLabel.textContent = `Bot probability: ${m.botProb}%`;
+        notesEl.innerHTML = m.notes.map((n) => `<div>${escapeHtml(n)}</div>`).join('');
+
+        // Evidence table
+        document.getElementById('evMouseSamples').textContent = String(m.mouseSamplesCount);
+        document.getElementById('evStraightness').textContent = m.straightness.toFixed(2);
+        document.getElementById('evSpeedVar').textContent = m.speedVar.toFixed(2);
+        document.getElementById('evKeystrokes').textContent = String(m.keystrokes);
+        document.getElementById('evRhythmVar').textContent = m.rhythmVar.toFixed(2);
+        document.getElementById('evAvgGap').textContent = String(m.avgGap);
+        document.getElementById('evClicks').textContent = String(m.clicksCount);
+        document.getElementById('evCenterHit').textContent = m.centerHitRatio.toFixed(2);
+        document.getElementById('evFirstAction').textContent = m.firstActionMs !== null ? String(m.firstActionMs) : '-';
+      }
+
+      function resetBehaviorTest(showMessage = true) {
+        state.behavior = createFreshBehaviorState();
+        typingInput.value = '';
+        spawnTarget();
+        updateBehaviorUI();
+        if (showMessage) {
+          showToast('Behavior test reset.');
+        }
+      }
+
+      document.getElementById('resetBehaviorBtn').addEventListener('click', () => resetBehaviorTest(true));
+
+      document.getElementById('simulateBotBtn').addEventListener('click', () => {
+        resetBehaviorTest(false);
+        const b = state.behavior;
+        b.botSimulated = true;
+        b.firstActionMs = 42;
+
+        const rect = mouseZone.getBoundingClientRect();
+        const w = rect.width || 320;
+        const h = rect.height || 200;
+
+        // Generate ultra-straight, uniform-speed bot path across the zone
+        const steps = 28;
+        const startX = 24;
+        const startY = h * 0.5;
+        const endX = w - 24;
+        const endY = h * 0.5;
+        const t0 = performance.now();
+
+        for (let i = 0; i <= steps; i++) {
+          const frac = i / steps;
+          const x = startX + (endX - startX) * frac;
+          const y = startY + (endY - startY) * frac;
+          const t = t0 + i * 14;
+          const speed = i === 0 ? 0 : 1.5;
+          b.mouseSamples.push({ x, y, t, speed });
+        }
+
+        // Click targets rapidly with high center accuracy
+        const clickCount = Math.min(TOTAL_TARGETS, 3);
+        for (let c = 0; c < clickCount; c++) {
+          b.clicks.push({
+            x: 60 + c * 70,
+            y: h * 0.5,
+            t: t0 + 120 + c * 90,
+            hitTarget: true,
+            centerDistRatio: 0.96
+          });
+        }
+        b.targetsClicked = clickCount;
+        const dot = mouseZone.querySelector('.target-dot');
+        if (dot) dot.remove();
+        b.activeTarget = null;
+
+        // Simulate robotic uniform typing cadence (every 65ms)
+        const botPhrase = 'Automated verification script running.';
+        typingInput.value = botPhrase;
+        b.keystrokes = botPhrase.length;
+        for (let k = 0; k < botPhrase.length; k++) {
+          b.keyTimestamps.push(t0 + k * 65);
+        }
+
+        updateBehaviorUI();
+        showToast('Simulated automated bot mouse, click, and typing behavior.');
+      });
+
+      document.getElementById('saveBehaviorCheckBtn').addEventListener('click', () => {
+        const m = computeBehaviorMetrics();
+        recordCheckToHistory({
+          type: 'Behavior Check',
+          title: m.botProb >= 65 ? 'Simulated / Bot Behavior Run' : 'Interactive Behavior Session',
+          verdict: m.verdict,
+          botProbability: m.botProb,
+          summary: `Mouse samples: ${m.mouseSamplesCount}, Keys: ${m.keystrokes}, Clicks: ${m.clicksCount}, Straightness: ${m.straightness.toFixed(2)}`
+        });
+        showToast(`Saved Behavior Check (${m.verdict} · ${m.botProb}%) to History.`);
+      });
+
+      // ==================== TEXT CHECK & PDF READER ====================
+      const textTitleInput = document.getElementById('textTitleInput');
+      const textCheckArea = document.getElementById('textCheckArea');
+      const checkTextBtn = document.getElementById('checkTextBtn');
+      const textCharHelper = document.getElementById('textCharHelper');
+
+      function updateCheckTextButtonState() {
+        const len = textCheckArea.value.trim().length;
+        const ready = len >= 30;
+        checkTextBtn.disabled = !ready;
+        if (ready) {
+          checkTextBtn.classList.remove('bg-[#eb9595]');
+          checkTextBtn.classList.add('bg-[#f7c600]', 'text-[#111111]');
+          checkTextBtn.classList.remove('text-white');
+          textCharHelper.textContent = `${len} characters ready for analysis`;
+        } else {
+          checkTextBtn.classList.add('bg-[#eb9595]', 'text-white');
+          checkTextBtn.classList.remove('bg-[#f7c600]', 'text-[#111111]');
+          textCharHelper.textContent = 'Write 30+ characters or upload a PDF';
+        }
+      }
+
+      textCheckArea.addEventListener('input', updateCheckTextButtonState);
+
+      function resetTextCheck() {
+        textTitleInput.value = '';
+        textCheckArea.value = '';
+        state.lastTextAnalysis = null;
+        updateCheckTextButtonState();
+        document.getElementById('textWaitingState').classList.remove('hidden');
+        document.getElementById('textResultState').classList.add('hidden');
+        document.getElementById('sentenceExplanationBox').classList.add('hidden');
+      }
+
+      // Sample buttons
+      document.querySelectorAll('.sample-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.sample;
+          const sample = SAMPLES[key];
+          if (!sample) return;
+          textTitleInput.value = sample.title;
+          textCheckArea.value = sample.text;
+          updateCheckTextButtonState();
+          runAndRenderTextAnalysis(sample.text, sample.title, true);
+        });
+      });
+
+      document.getElementById('trySampleCheckNowBtn').addEventListener('click', () => {
+        const sample = SAMPLES.ai_essay;
+        textTitleInput.value = sample.title;
+        textCheckArea.value = sample.text;
+        updateCheckTextButtonState();
+        runAndRenderTextAnalysis(sample.text, sample.title, true);
+      });
+
+      // Extract readable text from .txt/.md/.json or basic PDF stream/strings in browser
+      async function extractTextFromFile(file) {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith('.pdf') || file.type === 'application/pdf') {
+          const buf = await file.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          const rawStr = new TextDecoder('latin1').decode(bytes);
+
+          // Extract text inside parentheses from PDF content streams (...)
+          const chunks = [];
+          const parenRegex = /\(([^()\\]{2,200})\)/g;
+          let match;
+          while ((match = parenRegex.exec(rawStr)) !== null) {
+            const cleaned = match[1]
+              .replace(/\\n/g, ' ')
+              .replace(/\\r/g, ' ')
+              .replace(/\\t/g, ' ')
+              .replace(/[^\x20-\x7E]/g, ' ')
+              .trim();
+            if (cleaned && /[a-zA-Z]{2,}/.test(cleaned)) {
+              chunks.push(cleaned);
+            }
+          }
+
+          let extracted = chunks.join(' ').replace(/\s+/g, ' ').trim();
+          if (extracted.length < 30) {
+            // Fallback: scan readable ASCII words from PDF
+            const asciiWords = rawStr
+              .replace(/[^\x20-\x7E\n]/g, ' ')
+              .split(/\s+/)
+              .filter((w) => /^[A-Za-z][A-Za-z.,;:'"!?-]{2,}$/.test(w) && !/^(obj|endobj|stream|endstream|xref|trailer|Font|Type|Subtype|BaseFont|Filter|FlateDecode)$/i.test(w));
+            if (asciiWords.length >= 8) {
+              extracted = asciiWords.join(' ');
+            }
+          }
+
+          if (extracted.length < 20) {
+            throw new Error('Could not extract plain text from this PDF (it may be compressed or image-only). Try pasting text or uploading a text file.');
+          }
+          return extracted;
+        }
+
+        return await file.text();
+      }
+
+      document.getElementById('textFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const content = await extractTextFromFile(file);
+          if (!textTitleInput.value.trim()) {
+            textTitleInput.value = file.name;
+          }
+          textCheckArea.value = content;
+          updateCheckTextButtonState();
+          showToast(`Loaded "${file.name}" (${content.length} chars).`);
+          if (content.trim().length >= 30) {
+            runAndRenderTextAnalysis(content, textTitleInput.value.trim() || file.name, true);
+          }
+        } catch (err) {
+          showToast(err.message || 'Failed to read file.');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      // Heuristic AI vs Human text & sentence analyzer
+      function analyzeTextContent(rawText) {
+        const text = rawText.trim();
+        const sentenceMatches = text.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) || [text];
+        const sentences = sentenceMatches.map((s) => s.trim()).filter(Boolean);
+
+        const aiPhrases = [
+          'furthermore', 'moreover', 'additionally', 'consequently', 'in conclusion',
+          'plays a crucial role', 'vital role', 'it is important to note', 'delve',
+          'tapestry', 'landscape', 'holistic', 'streamlining', 'foster', 'mitigate',
+          'please rest assured', 'thank you for reaching out', 'i am here to assist',
+          'seamlessly', 'elevate', 'underscores'
+        ];
+
+        const humanClues = [
+          /\bi\b/i, /\bmy\b/i, /\bwe\b/i, /\bme\b/i,
+          /\bhonestly\b/i, /\banyway\b/i, /\bkind of\b/i, /\bsort of\b/i,
+          /\bha\b|\blol\b|\bugh\b|\bdamn\b/i,
+          /\.\.\./, /—|--/, /!{1,}/, /\b\d{1,2}:\d{2}\s?(am|pm)?\b/i
+        ];
+
+        const wordCounts = sentences.map((s) => (s.match(/\b[\w']+\b/g) || []).length);
+        const avgLen = wordCounts.length
+          ? wordCounts.reduce((a, b) => a + b, 0) / wordCounts.length
+          : 0;
+
+        let lenVariance = 0;
+        if (wordCounts.length >= 2) {
+          const v = wordCounts.reduce((acc, c) => acc + Math.pow(c - avgLen, 2), 0) / wordCounts.length;
+          lenVariance = Math.sqrt(v);
+        }
+        // Burstiness index (~0 flat/uniform AI to ~1 varied human)
+        const burstiness = avgLen > 0 ? Math.min(1, Number((lenVariance / avgLen).toFixed(2))) : 0;
+
+        let totalAiWeight = 0;
+        let totalHumanWeight = 0;
+
+        const analyzedSentences = sentences.map((s, idx) => {
+          const lower = s.toLowerCase();
+          const wc = wordCounts[idx] || 0;
+          const matchedAi = aiPhrases.filter((p) => lower.includes(p));
+          const matchedHuman = humanClues.filter((rx) => rx.test(s));
+
+          let sentScore = 50;
+          const reasons = [];
+
+          if (matchedAi.length > 0) {
+            sentScore += Math.min(35, matchedAi.length * 16);
+            reasons.push(`Formal/AI transition or buzzword ("${matchedAi.join(', ')}")`);
+          }
+          if (wc >= 16 && wc <= 28 && matchedHuman.length === 0) {
+            sentScore += 10;
+            reasons.push(`Evenly balanced ${wc}-word formal sentence structure`);
+          }
+          if (matchedHuman.length > 0) {
+            sentScore -= Math.min(38, matchedHuman.length * 15);
+            reasons.push('First-person voice, colloquial phrasing, or informal punctuation');
+          }
+          if (wc > 0 && wc <= 9) {
+            sentScore -= 8;
+            reasons.push(`Short punchy cadence (${wc} words)`);
+          }
+
+          sentScore = Math.max(8, Math.min(96, sentScore));
+          let tag = 'neutral';
+          if (sentScore >= 62) {
+            tag = 'ai';
+            totalAiWeight += sentScore;
+          } else if (sentScore <= 40) {
+            tag = 'human';
+            totalHumanWeight += (100 - sentScore);
+          }
+
+          if (reasons.length === 0) {
+            reasons.push('Neutral sentence cadence without strong AI or human markers');
+          }
+
+          return {
+            index: idx + 1,
+            text: s,
+            tag,
+            score: sentScore,
+            reason: reasons.join(' · ')
+          };
+        });
+
+        let botProb = 50;
+        if (analyzedSentences.length > 0) {
+          const avgSentScore = analyzedSentences.reduce((a, x) => a + x.score, 0) / analyzedSentences.length;
+          // Low burstiness (< 0.25) nudges toward AI; high burstiness (> 0.42) nudges toward human
+          const rhythmAdj = burstiness < 0.24 ? 10 : burstiness > 0.42 ? -10 : 0;
+          botProb = Math.max(6, Math.min(96, Math.round(avgSentScore + rhythmAdj)));
+        }
+
+        let verdict = 'UNCERTAIN';
+        if (botProb >= 64) verdict = 'BOT LIKELY';
+        else if (botProb <= 38) verdict = 'HUMAN LIKELY';
+
+        const aiCount = analyzedSentences.filter((x) => x.tag === 'ai').length;
+        const humanCount = analyzedSentences.filter((x) => x.tag === 'human').length;
+
+        const diagnostics = [
+          `> Flagged ${aiCount} AI-leaning and ${humanCount} human-leaning sentence(s) across ${analyzedSentences.length} total.`,
+          `> Sentence rhythm burstiness: ${burstiness.toFixed(2)} (avg ${avgLen.toFixed(1)} words/sentence).`
+        ];
+
+        return {
+          botProb,
+          verdict,
+          sentenceCount: analyzedSentences.length,
+          avgLen: avgLen.toFixed(1),
+          burstiness: burstiness.toFixed(2),
+          sentences: analyzedSentences,
+          diagnostics,
+          totalAiWeight,
+          totalHumanWeight
+        };
+      }
+
+      function runAndRenderTextAnalysis(text, title, saveToHist) {
+        const res = analyzeTextContent(text);
+        state.lastTextAnalysis = { title, text, ...res };
+
+        document.getElementById('textWaitingState').classList.add('hidden');
+        document.getElementById('textResultState').classList.remove('hidden');
+
+        const badge = document.getElementById('textVerdictBadge');
+        const bar = document.getElementById('textProbBar');
+        badge.textContent = res.verdict;
+        badge.classList.remove('border-[#d96b14]', 'text-[#d96b14]', 'border-[#c82323]', 'text-[#c82323]', 'border-[#157347]', 'text-[#157347]');
+
+        if (res.verdict === 'BOT LIKELY') {
+          badge.classList.add('border-[#c82323]', 'text-[#c82323]');
+          bar.className = 'h-full striped-bar';
+        } else if (res.verdict === 'HUMAN LIKELY') {
+          badge.classList.add('border-[#157347]', 'text-[#157347]');
+          bar.className = 'h-full striped-bar-human';
+        } else {
+          badge.classList.add('border-[#d96b14]', 'text-[#d96b14]');
+          bar.className = 'h-full striped-bar-uncertain';
+        }
+
+        bar.style.width = res.botProb + '%';
+        document.getElementById('textScorePill').textContent = `Bot probability: ${res.botProb}%`;
+
+        document.getElementById('statSentenceCount').textContent = String(res.sentenceCount);
+        document.getElementById('statAvgLen').textContent = res.avgLen;
+        document.getElementById('statBurstiness').textContent = res.burstiness;
+
+        document.getElementById('textDiagnostics').innerHTML = res.diagnostics
+          .map((d) => `<div>${escapeHtml(d)}</div>`)
+          .join('');
+
+        const listBox = document.getElementById('sentenceListBox');
+        const expBox = document.getElementById('sentenceExplanationBox');
+        expBox.classList.add('hidden');
+        listBox.innerHTML = '';
+
+        res.sentences.forEach((s) => {
+          const span = document.createElement('span');
+          let cls = 'inline px-1.5 py-0.5 mr-1 rounded-sm cursor-pointer transition ';
+          if (s.tag === 'ai') {
+            cls += 'bg-[#f7c600]/80 border-b-2 border-[#c82323] font-medium';
+          } else if (s.tag === 'human') {
+            cls += 'bg-[#d1fae5] border-b-2 border-[#157347]';
+          } else {
+            cls += 'hover:bg-[#111111]/10';
+          }
+          span.className = cls;
+          span.textContent = s.text;
+          span.title = 'Click to see sentence analysis';
+
+          span.addEventListener('click', () => {
+            expBox.classList.remove('hidden');
+            const label = s.tag === 'ai' ? 'AI CLUE' : s.tag === 'human' ? 'HUMAN CLUE' : 'NEUTRAL';
+            expBox.innerHTML = `<div class="font-bold text-[#f7c600] mb-1">Sentence #${s.index} · ${label} (${s.score}% AI signal)</div><div>${escapeHtml(s.reason)}</div>`;
+          });
+
+          listBox.appendChild(span);
+        });
+
+        if (saveToHist) {
+          recordCheckToHistory({
+            type: 'Text Check',
+            title: title || 'Untitled Text Check',
+            verdict: res.verdict,
+            botProbability: res.botProb,
+            summary: `${res.sentenceCount} sentences · Burstiness ${res.burstiness} · "${text.slice(0, 75)}${text.length > 75 ? '...' : ''}"`
+          });
+        }
+      }
+
+      checkTextBtn.addEventListener('click', () => {
+        const raw = textCheckArea.value.trim();
+        if (raw.length < 30) return;
+        const title = textTitleInput.value.trim() || 'Pasted Text Check';
+        runAndRenderTextAnalysis(raw, title, true);
+        showToast('Text analyzed and saved to History.');
+      });
+
+      // ==================== BATCH CHECK ====================
+      const batchTextarea = document.getElementById('batchTextarea');
+      const batchReadyCounter = document.getElementById('batchReadyCounter');
+      const checkAllBatchBtn = document.getElementById('checkAllBatchBtn');
+
+      function parseBatchItems(raw) {
+        if (!raw || !raw.trim()) return [];
+        const parts = raw
+          .split(/\n\s*---\s*\n/g)
+          .map((p) => p.trim())
+          .filter((p) => {
+            if (!p) return false;
+            // Ignore untouched template placeholder lines
+            const stripped = p
+              .replace(/^#\s*(First|Second)\s*text\s*/i, '')
+              .replace(/Paste (first|second) message here\.\.\./i, '')
+              .trim();
+            return stripped.length >= 10;
+          });
+
+        return parts.slice(0, 8).map((chunk, idx) => {
+          const lines = chunk.split('\n').map((l) => l.trim()).filter(Boolean);
+          let label = `Item #${idx + 1}`;
+          let body = chunk;
+          if (lines[0] && lines[0].startsWith('#')) {
+            label = lines[0].replace(/^#+\s*/, '').trim() || label;
+            body = lines.slice(1).join(' ').trim() || chunk;
+          }
+          return { label, body };
+        });
+      }
+
+      function updateBatchCounter() {
+        const items = parseBatchItems(batchTextarea.value);
+        const count = items.length;
+        batchReadyCounter.textContent = `${count} ${count === 1 ? 'text' : 'texts'} ready (max 8)`;
+        checkAllBatchBtn.disabled = count === 0;
+        if (count > 0) {
+          checkAllBatchBtn.classList.remove('bg-[#eb9595]', 'text-white');
+          checkAllBatchBtn.classList.add('bg-[#f7c600]', 'text-[#111111]');
+        } else {
+          checkAllBatchBtn.classList.add('bg-[#eb9595]', 'text-white');
+          checkAllBatchBtn.classList.remove('bg-[#f7c600]', 'text-[#111111]');
+        }
+      }
+
+      batchTextarea.addEventListener('input', updateBatchCounter);
+
+      document.getElementById('loadSamplesBtn').addEventListener('click', () => {
+        const combined = [
+          `# ${SAMPLES.ai_essay.title}\n${SAMPLES.ai_essay.text}`,
+          `# ${SAMPLES.human_log.title}\n${SAMPLES.human_log.text}`,
+          `# ${SAMPLES.mixed_draft.title}\n${SAMPLES.mixed_draft.text}`,
+          `# ${SAMPLES.support_bot.title}\n${SAMPLES.support_bot.text}`
+        ].join('\n\n---\n\n');
+
+        batchTextarea.value = combined;
+        updateBatchCounter();
+        showToast('Loaded 4 sample texts separated by ---.');
+      });
+
+      document.getElementById('batchFileInput').addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []).slice(0, 8);
+        if (!files.length) return;
+
+        const existing = batchTextarea.value.trim();
+        const blocks = [];
+        if (existing) blocks.push(existing);
+
+        for (const f of files) {
+          try {
+            const content = await extractTextFromFile(f);
+            blocks.push(`# ${f.name}\n${content}`);
+          } catch (err) {
+            showToast(`Skipped "${f.name}": ${err.message}`);
+          }
+        }
+
+        batchTextarea.value = blocks.join('\n\n---\n\n');
+        updateBatchCounter();
+        e.target.value = '';
+        showToast(`Added ${files.length} file(s) to Batch Check.`);
+      });
+
+      checkAllBatchBtn.addEventListener('click', () => {
+        const items = parseBatchItems(batchTextarea.value);
+        if (!items.length) return;
+
+        const resultsWrapper = document.getElementById('batchResultsWrapper');
+        const resultsList = document.getElementById('batchResultsList');
+        const summaryPill = document.getElementById('batchSummaryPill');
+
+        resultsList.innerHTML = '';
+        let botCount = 0;
+
+        items.forEach((item, idx) => {
+          const analysis = analyzeTextContent(item.body);
+          if (analysis.verdict === 'BOT LIKELY') botCount++;
+
+          recordCheckToHistory({
+            type: 'Batch Item',
+            title: item.label,
+            verdict: analysis.verdict,
+            botProbability: analysis.botProb,
+            summary: `Batch #${idx + 1} · "${item.body.slice(0, 70)}${item.body.length > 70 ? '...' : ''}"`
+          });
+
+          const badgeColor =
+            analysis.verdict === 'BOT LIKELY'
+              ? 'bg-[#c82323] text-white'
+              : analysis.verdict === 'HUMAN LIKELY'
+              ? 'bg-[#157347] text-white'
+              : 'bg-[#f7c600] text-[#111111]';
+
+          const card = document.createElement('div');
+          card.className = 'bg-white brutal-border brutal-shadow p-4 space-y-2';
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="font-bold text-sm text-[#111111]">${idx + 1}. ${escapeHtml(item.label)}</div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold">${analysis.botProb}% bot</span>
+                <span class="text-xs font-bold px-2.5 py-0.5 border border-[#111111] ${badgeColor}">${analysis.verdict}</span>
+              </div>
+            </div>
+            <p class="text-xs text-[#333333] leading-relaxed">${escapeHtml(item.body.slice(0, 180))}${item.body.length > 180 ? '...' : ''}</p>
+          `;
+          resultsList.appendChild(card);
+        });
+
+        summaryPill.textContent = `${items.length} CHECKED · ${botCount} BOT LIKELY`;
+        resultsWrapper.classList.remove('hidden');
+        showToast(`Checked ${items.length} batch item(s) and saved to History.`);
+      });
+
+      // ==================== HISTORY TAB ====================
+      function renderHistory() {
+        const emptyCard = document.getElementById('historyEmptyCard');
+        const listWrapper = document.getElementById('historyListWrapper');
+        const itemsList = document.getElementById('historyItemsList');
+        const countLabel = document.getElementById('historyCountLabel');
+
+        if (!state.history.length) {
+          emptyCard.classList.remove('hidden');
+          listWrapper.classList.add('hidden');
+          return;
+        }
+
+        emptyCard.classList.add('hidden');
+        listWrapper.classList.remove('hidden');
+        countLabel.textContent = `${state.history.length} SAVED ${state.history.length === 1 ? 'CHECK' : 'CHECKS'}`;
+        itemsList.innerHTML = '';
+
+        state.history.forEach((item) => {
+          const dt = new Date(item.createdAt);
+          const timeStr = isNaN(dt.getTime())
+            ? ''
+            : dt.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+          const badgeCls =
+            item.verdict === 'BOT LIKELY'
+              ? 'bg-[#c82323] text-white'
+              : item.verdict === 'HUMAN LIKELY'
+              ? 'bg-[#157347] text-white'
+              : 'bg-[#f7c600] text-[#111111]';
+
+          const row = document.createElement('div');
+          row.className = 'bg-white brutal-border brutal-shadow p-4 space-y-2';
+          row.innerHTML = `
+            <div class="flex items-start justify-between gap-2 flex-wrap">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 bg-[#f6f2e4] border border-[#111111] mr-2">${escapeHtml(item.type)}</span>
+                <span class="font-bold text-sm text-[#111111]">${escapeHtml(item.title)}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold">${item.botProbability}%</span>
+                <span class="text-xs font-bold px-2.5 py-0.5 border border-[#111111] ${badgeCls}">${escapeHtml(item.verdict)}</span>
+              </div>
+            </div>
+            <div class="text-xs text-[#333333]">${escapeHtml(item.summary)}</div>
+            <div class="flex items-center justify-between pt-1 text-[11px] text-[#666666]">
+              <span>${escapeHtml(timeStr)}</span>
+              <button type="button" data-del-id="${escapeHtml(item.id)}" class="delete-hist-btn underline font-semibold text-[#c82323] cursor-pointer">Delete</button>
+            </div>
+          `;
+          itemsList.appendChild(row);
+        });
+
+        itemsList.querySelectorAll('.delete-hist-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.delId;
+            state.history = state.history.filter((h) => h.id !== id);
+            saveHistoryToStorage();
+            renderHistory();
+            showToast('Removed entry from History.');
+          });
+        });
+      }
+
+      document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+        state.history = [];
+        saveHistoryToStorage();
+        renderHistory();
+        showToast('Cleared all saved checks.');
+      });
+
+      document.getElementById('exportHistoryBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state.history, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'ai-bot-human-detector-history.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported History as JSON.');
+      });
+
+      // ==================== HELPERS & INIT ====================
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Initialize app
+      switchTab('behavior');
+      spawnTarget();
+      updateBehaviorUI();
+      updateCheckTextButtonState();
+      updateBatchCounter();
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
